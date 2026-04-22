@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.kefu.mapper.CsRatingConfigMapper">
+    <resultMap type="com.ruoyi.kefu.domain.CsRatingConfig" id="R">
+        <result property="configId" column="config_id"/><result property="configKey" column="config_key"/>
+        <result property="configValue" column="config_value"/><result property="configDesc" column="config_desc"/>
+        <result property="createBy" column="create_by"/><result property="createTime" column="create_time"/>
+        <result property="updateBy" column="update_by"/><result property="updateTime" column="update_time"/>
+    </resultMap>
+    <select id="selectConfigList" resultMap="R">select * from cs_rating_config <where><if test="configKey != null and configKey != ''">AND config_key like concat('%', #{configKey}, '%')</if></where> order by config_id</select>
+    <select id="selectConfigByKey" parameterType="String" resultMap="R">select * from cs_rating_config where config_key = #{configKey}</select>
+    <update id="updateConfig">update cs_rating_config set config_value=#{configValue}, update_by=#{updateBy}, update_time=sysdate() where config_key=#{configKey}</update>
+</mapper>

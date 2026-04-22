@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.kefu.mapper.CsReportMapper">
+
+    <!-- 报表总览 -->
+    <select id="selectOverviewStats" resultType="java.util.Map">
+        <![CDATA[
+        SELECT
+            COUNT(1) AS totalSessions,
+            SUM(CASE WHEN status = '1' THEN 1 ELSE 0 END) AS activeSessions,
+            SUM(CASE WHEN status = '2' THEN 1 ELSE 0 END) AS closedSessions,
+            SUM(CASE WHEN status = '0' THEN 1 ELSE 0 END) AS waitingSessions,
+            ROUND(AVG(CASE WHEN rating IS NOT NULL THEN rating END), 2) AS avgRating,
+            COUNT(DISTINCT cs_user_id) AS activeAgents,
+            ROUND(AVG(CASE WHEN end_time IS NOT NULL AND start_time IS NOT NULL
+                THEN TIMESTAMPDIFF(SECOND, start_time, end_time) END), 0) AS avgDurationSeconds
+        FROM cs_session
+        WHERE 1=1
+        ]]>
+        <if test="beginTime != null and beginTime != ''">
+            AND create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endTime != ''">
+            AND create_time &lt;= #{endTime}
+        </if>
+    </select>
+
+    <!-- 按日统计会话量趋势 -->
+    <select id="selectDailySessionTrend" resultType="java.util.Map">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS statDate, COUNT(1) AS sessionCount
+        FROM cs_session
+        WHERE 1=1
+        <if test="beginTime != null and beginTime != ''">
+            AND create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endTime != ''">
+            AND create_time &lt;= #{endTime}
+        </if>
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY statDate
+    </select>
+
+    <!-- 按日统计消息量趋势 -->
+    <select id="selectDailyMessageTrend" resultType="java.util.Map">
+        SELECT DATE_FORMAT(create_time, '%Y-%m-%d') AS statDate, COUNT(1) AS messageCount
+        FROM cs_message
+        WHERE 1=1
+        <if test="beginTime != null and beginTime != ''">
+            AND create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endTime != ''">
+            AND create_time &lt;= #{endTime}
+        </if>
+        GROUP BY DATE_FORMAT(create_time, '%Y-%m-%d')
+        ORDER BY statDate
+    </select>
+
+    <!-- 聊天入口来源统计 -->
+    <select id="selectSourceStats" resultType="java.util.Map">
+        SELECT IFNULL(source, 'web') AS source, COUNT(1) AS sessionCount
+        FROM cs_session
+        WHERE 1=1
+        <if test="beginTime != null and beginTime != ''">
+            AND create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endTime != ''">
+            AND create_time &lt;= #{endTime}
+        </if>
+        GROUP BY IFNULL(source, 'web')
+        ORDER BY sessionCount DESC
+    </select>
+
+    <!-- 客服工作量统计 -->
+    <select id="selectAgentWorkload" resultType="java.util.Map">
+        <![CDATA[
+        SELECT
+            s.cs_user_id AS agentId,
+            s.cs_user_name AS agentName,
+            COUNT(s.session_id) AS sessionCount,
+            IFNULL((SELECT COUNT(1) FROM cs_message m WHERE m.sender_type = '1'
+                AND m.session_id IN (SELECT s2.session_id FROM cs_session s2 WHERE s2.cs_user_id = s.cs_user_id)
+            ), 0) AS messageCount,
+            ROUND(AVG(CASE WHEN s.end_time IS NOT NULL AND s.start_time IS NOT NULL
+                THEN TIMESTAMPDIFF(SECOND, s.start_time, s.end_time) END), 0) AS avgDuration,
+            ROUND(AVG(CASE WHEN s.rating IS NOT NULL THEN s.rating END), 2) AS avgRating
+        FROM cs_session s
+        WHERE s.cs_user_id IS NOT NULL
+        ]]>
+        <if test="beginTime != null and beginTime != ''">
+            AND s.create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endTime != ''">
+            AND s.create_time &lt;= #{endTime}
+        </if>
+        GROUP BY s.cs_user_id, s.cs_user_name
+        ORDER BY sessionCount DESC
+    </select>
+
+    <!-- 客服满意度统计 -->
+    <select id="selectAgentSatisfaction" resultType="java.util.Map">
+        <![CDATA[
+        SELECT
+            s.cs_user_id AS agentId,
+            s.cs_user_name AS agentName,
+            COUNT(CASE WHEN s.rating IS NOT NULL THEN 1 END) AS ratedCount,
+            COUNT(s.session_id) AS totalCount,
+            ROUND(AVG(CASE WHEN s.rating IS NOT NULL THEN s.rating END), 2) AS avgRating,
+            SUM(CASE WHEN s.rating >= 4 THEN 1 ELSE 0 END) AS goodCount,
+            SUM(CASE WHEN s.rating >= 2 AND s.rating < 4 THEN 1 ELSE 0 END) AS normalCount,
+            SUM(CASE WHEN s.rating IS NOT NULL AND s.rating < 2 THEN 1 ELSE 0 END) AS badCount
+        FROM cs_session s
+        WHERE s.cs_user_id IS NOT NULL AND s.status = '2'
+        ]]>
+        <if test="beginTime != null and beginTime != ''">
+            AND s.create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endTime != ''">
+            AND s.create_time &lt;= #{endTime}
+        </if>
+        GROUP BY s.cs_user_id, s.cs_user_name
+        ORDER BY avgRating DESC
+    </select>
+
+    <!-- 一次性解决率 -->
+    <select id="selectFirstContactRate" resultType="java.util.Map">
+        SELECT
+        (SELECT COUNT(DISTINCT user_id) FROM cs_session
+        WHERE status = '2'
+        <if test="beginTime != null and beginTime != ''">
+            AND create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endTime != ''">
+            AND create_time &lt;= #{endTime}
+        </if>
+        ) AS totalVisitors,
+        (SELECT COUNT(*) FROM (
+        SELECT user_id FROM cs_session
+        WHERE status = '2'
+        <if test="beginTime != null and beginTime != ''">
+            AND create_time &gt;= #{beginTime}
+        </if>
+        <if test="endTime != null and endTime != ''">
+            AND create_time &lt;= #{endTime}
+        </if>
+        GROUP BY user_id HAVING COUNT(1) = 1
+        ) t) AS oneTimeVisitors
+    </select>
+
+</mapper>
+

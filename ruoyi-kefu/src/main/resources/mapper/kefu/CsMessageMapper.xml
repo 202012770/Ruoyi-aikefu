@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.kefu.mapper.CsMessageMapper">
+
+    <resultMap type="CsMessage" id="CsMessageResult">
+        <result property="messageId"    column="message_id"    />
+        <result property="sessionId"    column="session_id"    />
+        <result property="senderId"     column="sender_id"     />
+        <result property="senderName"   column="sender_name"   />
+        <result property="senderType"   column="sender_type"   />
+        <result property="contentType"  column="content_type"  />
+        <result property="content"      column="content"       />
+        <result property="isRead"       column="is_read"       />
+        <result property="createTime"   column="create_time"   />
+    </resultMap>
+
+    <sql id="selectCsMessageVo">
+        select message_id, session_id, sender_id, sender_name, sender_type,
+               content_type, content, is_read, create_time
+        from cs_message
+    </sql>
+
+    <select id="selectCsMessageById" parameterType="Long" resultMap="CsMessageResult">
+        <include refid="selectCsMessageVo"/>
+        where message_id = #{messageId}
+    </select>
+
+    <select id="selectCsMessageList" parameterType="CsMessage" resultMap="CsMessageResult">
+        <include refid="selectCsMessageVo"/>
+        <where>
+            <if test="sessionId != null">
+                AND session_id = #{sessionId}
+            </if>
+            <if test="senderId != null">
+                AND sender_id = #{senderId}
+            </if>
+            <if test="senderType != null and senderType != ''">
+                AND sender_type = #{senderType}
+            </if>
+            <if test="contentType != null and contentType != ''">
+                AND content_type = #{contentType}
+            </if>
+        </where>
+        order by create_time asc
+    </select>
+
+    <select id="selectMessagesBySessionId" parameterType="Long" resultMap="CsMessageResult">
+        <include refid="selectCsMessageVo"/>
+        where session_id = #{sessionId}
+        order by create_time asc
+    </select>
+
+    <insert id="insertCsMessage" parameterType="CsMessage" useGeneratedKeys="true" keyProperty="messageId">
+        insert into cs_message(
+            <trim suffixOverrides=",">
+                <if test="sessionId != null">session_id,</if>
+                <if test="senderId != null">sender_id,</if>
+                <if test="senderName != null and senderName != ''">sender_name,</if>
+                <if test="senderType != null and senderType != ''">sender_type,</if>
+                <if test="contentType != null and contentType != ''">content_type,</if>
+                <if test="content != null">content,</if>
+                <if test="isRead != null and isRead != ''">is_read,</if>
+                create_time
+            </trim>
+        ) values (
+            <trim suffixOverrides=",">
+                <if test="sessionId != null">#{sessionId},</if>
+                <if test="senderId != null">#{senderId},</if>
+                <if test="senderName != null and senderName != ''">#{senderName},</if>
+                <if test="senderType != null and senderType != ''">#{senderType},</if>
+                <if test="contentType != null and contentType != ''">#{contentType},</if>
+                <if test="content != null">#{content},</if>
+                <if test="isRead != null and isRead != ''">#{isRead},</if>
+                sysdate()
+            </trim>
+        )
+    </insert>
+
+    <update id="updateMessagesRead">
+        update cs_message set is_read = '1'
+        where session_id = #{param1} and sender_id != #{param2} and is_read = '0'
+    </update>
+
+    <select id="countUnreadMessages" resultType="int">
+        select count(1) from cs_message
+        where session_id = #{param1} and sender_id != #{param2} and is_read = '0'
+    </select>
+
+</mapper>

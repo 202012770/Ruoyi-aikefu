@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.kefu.mapper.CsSessionMapper">
+
+    <resultMap type="CsSession" id="CsSessionResult">
+        <result property="sessionId"     column="session_id"     />
+        <result property="sessionNo"     column="session_no"     />
+        <result property="userId"        column="user_id"        />
+        <result property="userName"      column="user_name"      />
+        <result property="csUserId"      column="cs_user_id"     />
+        <result property="csUserName"    column="cs_user_name"   />
+        <result property="status"        column="status"         />
+        <result property="startTime"     column="start_time"     />
+        <result property="endTime"       column="end_time"       />
+        <result property="rating"        column="rating"         />
+        <result property="ratingContent" column="rating_content" />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="remark"        column="remark"         />
+    </resultMap>
+
+    <sql id="selectCsSessionVo">
+        select session_id, session_no, user_id, user_name, cs_user_id, cs_user_name,
+               status, start_time, end_time, rating, rating_content, create_time, update_time, remark
+        from cs_session
+    </sql>
+
+    <select id="selectCsSessionById" parameterType="Long" resultMap="CsSessionResult">
+        <include refid="selectCsSessionVo"/>
+        where session_id = #{sessionId}
+    </select>
+
+    <select id="selectCsSessionByNo" parameterType="String" resultMap="CsSessionResult">
+        <include refid="selectCsSessionVo"/>
+        where session_no = #{sessionNo}
+    </select>
+
+    <select id="selectCsSessionList" parameterType="CsSession" resultMap="CsSessionResult">
+        <include refid="selectCsSessionVo"/>
+        <where>
+            <if test="sessionNo != null and sessionNo != ''">
+                AND session_no like concat('%', #{sessionNo}, '%')
+            </if>
+            <if test="userName != null and userName != ''">
+                AND user_name like concat('%', #{userName}, '%')
+            </if>
+            <if test="csUserName != null and csUserName != ''">
+                AND cs_user_name like concat('%', #{csUserName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="params.beginTime != null and params.beginTime != ''">
+                AND date_format(create_time,'%y%m%d') &gt;= date_format(#{params.beginTime},'%y%m%d')
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                AND date_format(create_time,'%y%m%d') &lt;= date_format(#{params.endTime},'%y%m%d')
+            </if>
+        </where>
+        order by create_time desc
+    </select>
+
+    <select id="selectWaitingSessionList" resultMap="CsSessionResult">
+        <include refid="selectCsSessionVo"/>
+        where status = '0'
+        order by create_time asc
+    </select>
+
+    <select id="selectActiveSessionsByCsUserId" parameterType="Long" resultMap="CsSessionResult">
+        <include refid="selectCsSessionVo"/>
+        where cs_user_id = #{csUserId} and status = '1'
+        order by start_time desc
+    </select>
+
+    <insert id="insertCsSession" parameterType="CsSession" useGeneratedKeys="true" keyProperty="sessionId">
+        insert into cs_session(
+            <trim suffixOverrides=",">
+                <if test="sessionNo != null and sessionNo != ''">session_no,</if>
+                <if test="userId != null">user_id,</if>
+                <if test="userName != null and userName != ''">user_name,</if>
+                <if test="csUserId != null">cs_user_id,</if>
+                <if test="csUserName != null and csUserName != ''">cs_user_name,</if>
+                <if test="status != null and status != ''">status,</if>
+                <if test="startTime != null">start_time,</if>
+                <if test="endTime != null">end_time,</if>
+                <if test="remark != null">remark,</if>
+                create_time
+            </trim>
+        ) values (
+            <trim suffixOverrides=",">
+                <if test="sessionNo != null and sessionNo != ''">#{sessionNo},</if>
+                <if test="userId != null">#{userId},</if>
+                <if test="userName != null and userName != ''">#{userName},</if>
+                <if test="csUserId != null">#{csUserId},</if>
+                <if test="csUserName != null and csUserName != ''">#{csUserName},</if>
+                <if test="status != null and status != ''">#{status},</if>
+                <if test="startTime != null">#{startTime},</if>
+                <if test="endTime != null">#{endTime},</if>
+                <if test="remark != null">#{remark},</if>
+                sysdate()
+            </trim>
+        )
+    </insert>
+
+    <update id="updateCsSession" parameterType="CsSession">
+        update cs_session
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="csUserId != null">cs_user_id = #{csUserId},</if>
+            <if test="csUserName != null and csUserName != ''">cs_user_name = #{csUserName},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="rating != null">rating = #{rating},</if>
+            <if test="ratingContent != null">rating_content = #{ratingContent},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_time = sysdate()
+        </trim>
+        where session_id = #{sessionId}
+    </update>
+
+    <delete id="deleteCsSessionById" parameterType="Long">
+        delete from cs_session where session_id = #{sessionId}
+    </delete>
+
+    <select id="countWaitingSessions" resultType="int">
+        select count(1) from cs_session where status = '0'
+    </select>
+
+    <select id="countTodaySessions" resultType="int">
+        select count(1) from cs_session where date_format(create_time, '%Y-%m-%d') = date_format(now(), '%Y-%m-%d')
+    </select>
+
+</mapper>
